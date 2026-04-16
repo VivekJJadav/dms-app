@@ -1,0 +1,221 @@
+// Enterprise DMS — Prisma Schema
+// All models defined upfront for relational integrity
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ────────────────────────────────────────────────────────────────────
+
+enum DocumentStatus {
+  Draft
+  Pending
+  Approved
+  Rejected
+  Archived
+}
+
+enum ApprovalStatus {
+  Pending
+  Approved
+  Rejected
+}
+
+// ─── Auth & RBAC ──────────────────────────────────────────────────────────────
+
+model Role {
+  id          String           @id @default(uuid())
+  name        String           @unique
+  description String?
+
+  users       User[]
+  permissions RolePermission[]
+  stages      WorkflowStage[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id    String           @id @default(uuid())
+  name  String           @unique
+
+  roles RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model User {
+  id            String   @id @default(uuid())
+  email         String   @unique
+  passwordHash  String?
+  oauthProvider String?
+  roleId        String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  role      Role              @relation(fields: [roleId], references: [id])
+  documents Document[]
+  branches  Branch[]
+  versions  DocumentVersion[]
+  approvals Approval[]
+  auditLogs AuditLog[]
+  refreshTokens RefreshToken[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  userId    String
+  family    String   // Token family for rotation reuse detection
+  revoked   Boolean  @default(false)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([family])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+// ─── Document & Versioning ────────────────────────────────────────────────────
+
+model Document {
+  id                 String         @id @default(uuid())
+  title              String
+  documentType       String?
+  ownerId            String
+  currentBranchId    String?
+  workflowTemplateId String?
+  status             DocumentStatus @default(Draft)
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  owner            User              @relation(fields: [ownerId], references: [id])
+  currentBranch    Branch?           @relation("CurrentBranch", fields: [currentBranchId], references: [id])
+  workflowTemplate WorkflowTemplate? @relation(fields: [workflowTemplateId], references: [id])
+  branches         Branch[]          @relation("DocumentBranches")
+  versions         DocumentVersion[]
+
+  @@map("documents")
+  @@index([documentType])
+}
+
+model Branch {
+  id         String   @id @default(uuid())
+  documentId String
+  name       String
+  createdBy  String
+  createdAt  DateTime @default(now())
+
+  document        Document          @relation("DocumentBranches", fields: [documentId], references: [id], onDelete: Cascade)
+  creator         User              @relation(fields: [createdBy], references: [id])
+  versions        DocumentVersion[]
+  currentDocument Document[]        @relation("CurrentBranch")
+
+  @@unique([documentId, name])
+  @@map("branches")
+}
+
+model DocumentVersion {
+  id              String   @id @default(uuid())
+  documentId      String
+  branchId        String
+  versionNumber   Int
+  s3Key           String?
+  contentHash     String?
+  metadataJSON    Json?
+  fullTextContent String?
+  createdBy       String
+  createdAt       DateTime @default(now())
+
+  document  Document   @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  branch    Branch     @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  creator   User       @relation(fields: [createdBy], references: [id])
+  approvals Approval[]
+
+  @@unique([branchId, versionNumber])
+  @@map("document_versions")
+}
+
+// ─── Workflow Engine ──────────────────────────────────────────────────────────
+
+model WorkflowTemplate {
+  id          String @id @default(uuid())
+  name        String
+  description String?
+  documentType String? @unique
+
+  stages    WorkflowStage[]
+  documents Document[]
+
+  @@map("workflow_templates")
+}
+
+model WorkflowStage {
+  id                 String @id @default(uuid())
+  workflowTemplateId String
+  stageOrder         Int
+  requiredRoleId     String
+
+  workflowTemplate WorkflowTemplate @relation(fields: [workflowTemplateId], references: [id], onDelete: Cascade)
+  requiredRole     Role             @relation(fields: [requiredRoleId], references: [id])
+  approvals        Approval[]
+
+  @@unique([workflowTemplateId, stageOrder])
+  @@map("workflow_stages")
+}
+
+model Approval {
+  id                String         @id @default(uuid())
+  documentVersionId String
+  stageId           String
+  approvedBy        String
+  status            ApprovalStatus @default(Pending)
+  comment           String?
+  createdAt         DateTime       @default(now())
+
+  documentVersion DocumentVersion @relation(fields: [documentVersionId], references: [id], onDelete: Cascade)
+  stage           WorkflowStage   @relation(fields: [stageId], references: [id])
+  approver        User            @relation(fields: [approvedBy], references: [id])
+
+  @@map("approvals")
+}
+
+// ─── Audit ────────────────────────────────────────────────────────────────────
+
+model AuditLog {
+  id           String   @id @default(uuid())
+  userId       String
+  action       String
+  entityType   String
+  entityId     String
+  metadataJSON Json?
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
