@@ -2,6 +2,8 @@
 
 A full-stack document management platform built with Next.js, Prisma, PostgreSQL, and S3-compatible object storage. The system is designed for secure document handling, version tracking, branch-based editing, approval workflows, and auditability in enterprise environments.
 
+**Live Application:** [https://dms-app-eight.vercel.app/](https://dms-app-eight.vercel.app/)
+
 ## Overview
 
 This project goes beyond basic file upload and storage. It models documents as versioned assets with workflow state, approval history, branch support, and role-based access control.
