@@ -45,6 +45,7 @@ interface ApprovalStage {
 interface ApprovalProgress {
   workflowName: string;
   documentStatus: string;
+  isOwner: boolean;
   stages: ApprovalStage[];
 }
 
@@ -346,7 +347,7 @@ export default function DocumentDetailPage() {
                   <StageStatus status={stage.status} approvedBy={stage.approvedBy?.email} />
                 </div>
                 {stage.comment ? <div className="mt-3 text-sm italic text-slate-400">&quot;{stage.comment}&quot;</div> : null}
-                {stage.status === "Pending" && stage.approvalId ? (
+                {stage.status === "Pending" && stage.approvalId && !approvalProgress.isOwner ? (
                   <div className="mt-4 flex gap-2">
                     <button
                       className="rounded-xl border border-emerald-400/20 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-100 transition hover:bg-emerald-500/20"
@@ -368,6 +369,10 @@ export default function DocumentDetailPage() {
                     >
                       Reject
                     </button>
+                  </div>
+                ) : stage.status === "Pending" && stage.approvalId && approvalProgress.isOwner ? (
+                  <div className="mt-4 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-[10px] text-slate-500">
+                    You cannot approve your own document.
                   </div>
                 ) : null}
               </div>

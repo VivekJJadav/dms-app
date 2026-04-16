@@ -6,7 +6,7 @@ import { getMyPendingApprovals } from "@/services/approval.service";
 
 export const GET = withAuth(async (req: AuthenticatedRequest) => {
   try {
-    const approvals = await getMyPendingApprovals(req.user.roleId);
+    const approvals = await getMyPendingApprovals(req.user.userId, req.user.roleId);
     return NextResponse.json({ success: true, data: approvals });
   } catch (error) {
     console.error("Get approvals error:", error);

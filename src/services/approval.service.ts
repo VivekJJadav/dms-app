@@ -155,9 +155,12 @@ export async function approveStage(
     if (!approval) throw new ApprovalError("Approval not found", 404);
     if (approval.status !== "Pending") throw new ApprovalError("This stage has already been processed", 400);
 
-    // 2. Verify user has the required role
+  // 2. Verify user has the required role and is NOT the document owner
     if (userRoleId !== approval.stage.requiredRoleId) {
       throw new ApprovalError("Your role does not match the required role for this stage", 403);
+    }
+    if (approval.documentVersion.document.ownerId === userId) {
+      throw new ApprovalError("Conflict of Interest: You cannot approve a document you uploaded.", 403);
     }
 
     // 3. Mark as approved
@@ -233,9 +236,12 @@ export async function rejectStage(
     if (!approval) throw new ApprovalError("Approval not found", 404);
     if (approval.status !== "Pending") throw new ApprovalError("This stage has already been processed", 400);
 
-    // Verify role
+    // Verify role and verify user is NOT the document owner
     if (userRoleId !== approval.stage.requiredRoleId) {
       throw new ApprovalError("Your role does not match the required role for this stage", 403);
+    }
+    if (approval.documentVersion.document.ownerId === userId) {
+      throw new ApprovalError("Conflict of Interest: You cannot reject a document you uploaded.", 403);
     }
 
     // Mark rejected
@@ -346,17 +352,23 @@ export async function getApprovalProgress(
   return {
     workflowName: document.workflowTemplate.name,
     documentStatus: document.status,
+    isOwner: ownedDocument.ownerId === userId,
     stages,
   };
 }
 
 // ─── Get My Pending Approvals ────────────────────────────────────────────────
 
-export async function getMyPendingApprovals(userRoleId: string) {
+export async function getMyPendingApprovals(userId: string, userRoleId: string) {
   const approvals = await prisma.approval.findMany({
     where: {
       status: "Pending",
       stage: { requiredRoleId: userRoleId },
+      documentVersion: {
+        document: {
+          ownerId: { not: userId }
+        }
+      }
     },
     include: {
       stage: {
