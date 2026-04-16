@@ -63,9 +63,10 @@ export default function DashboardPage() {
     async (page = 1) => {
       try {
         const csrfToken = getCookie("csrf-token");
-        const res = await fetch(`/api/documents?page=${page}`, {
-          headers: csrfToken ? { "x-csrf-token": csrfToken } : {},
-        });
+        const headers: Record<string, string> = {};
+        if (csrfToken) headers["x-csrf-token"] = csrfToken;
+
+        const res = await fetch(`/api/documents?page=${page}`, { headers });
 
         if (res.status === 401) {
           router.push("/login");
@@ -97,9 +98,12 @@ export default function DashboardPage() {
 
     try {
       const csrfToken = getCookie("csrf-token");
+      const headers: Record<string, string> = {};
+      if (csrfToken) headers["x-csrf-token"] = csrfToken;
+
       const res = await fetch(`/api/documents/${docId}`, {
         method: "DELETE",
-        headers: csrfToken ? { "x-csrf-token": csrfToken } : {},
+        headers,
       });
 
       const data = await res.json();
@@ -136,7 +140,8 @@ export default function DashboardPage() {
 
       try {
         const csrfToken = getCookie("csrf-token");
-        const headers = csrfToken ? { "x-csrf-token": csrfToken } : {};
+        const headers: Record<string, string> = {};
+        if (csrfToken) headers["x-csrf-token"] = csrfToken;
 
         const versionRes = await fetch(`/api/documents/${doc.id}/branches/${doc.currentBranch.id}/versions`, { headers });
         if (versionRes.status === 401) {
@@ -694,7 +699,7 @@ function DocumentPreviewModal({
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={previewUrl}
-                alt={previewFile.filename || document.title}
+                alt={previewFile?.filename || document.title}
                 className="max-h-full max-w-full rounded-[1.5rem] border border-white/10 object-contain shadow-2xl"
               />
             </div>

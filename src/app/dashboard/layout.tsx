@@ -27,9 +27,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   async function handleLogout() {
     const csrfToken = getCookie("csrf-token");
+    const headers: Record<string, string> = {};
+    if (csrfToken) headers["x-csrf-token"] = csrfToken;
+
     await fetch("/api/auth/logout", {
       method: "POST",
-      headers: csrfToken ? { "x-csrf-token": csrfToken } : {},
+      headers,
     });
     router.push("/login");
   }

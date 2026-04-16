@@ -77,9 +77,12 @@ export default function WorkflowsPage() {
 
     try {
       const csrfToken = getCookie("csrf-token");
+      const headers: Record<string, string> = {};
+      if (csrfToken) headers["x-csrf-token"] = csrfToken;
+
       const res = await fetch(`/api/workflows/${id}`, {
         method: "DELETE",
-        headers: csrfToken ? { "x-csrf-token": csrfToken } : {},
+        headers,
       });
       const data = await res.json();
       if (data.success) {
@@ -246,12 +249,14 @@ function CreateWorkflowModal({
     setSubmitting(true);
     try {
       const csrfToken = getCookie("csrf-token");
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+      if (csrfToken) headers["x-csrf-token"] = csrfToken;
+
       const res = await fetch("/api/workflows", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(csrfToken ? { "x-csrf-token": csrfToken } : {}),
-        },
+        headers,
         body: JSON.stringify({ name, description: description || undefined, documentType, stages }),
       });
       const data = await res.json();
