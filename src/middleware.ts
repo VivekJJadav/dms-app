@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { jwtVerify } from "jose";
+import { createClient as createSupabaseClient } from "@/utils/supabase/middleware";
 
 // ─── Configuration ────────────────────────────────────────────────────────────
 
@@ -32,9 +33,12 @@ const MUTATING_METHODS = ["POST", "PUT", "PATCH", "DELETE"];
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
-  // Only apply to API routes
+  // Set up Supabase response for session refreshing
+  let response = await createSupabaseClient(req);
+
+  // Only apply existing API logic (Auth/Rate Limiting/CSRF) to API routes
   if (!pathname.startsWith("/api")) {
-    return NextResponse.next();
+    return response;
   }
 
   // ─── Rate Limiting ──────────────────────────────────────────
@@ -122,8 +126,6 @@ export async function middleware(req: NextRequest) {
   }
 
   // ─── Set CSRF cookie if not present ─────────────────────────
-  const response = NextResponse.next();
-
   if (!req.cookies.has(CSRF_COOKIE_NAME)) {
     const csrfToken = crypto.randomUUID();
     response.cookies.set(CSRF_COOKIE_NAME, csrfToken, {
